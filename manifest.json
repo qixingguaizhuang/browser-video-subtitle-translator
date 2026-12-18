@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Video Subtitle Translator",
+  "version": "0.1.0",
+  "description": "Transcribe and translate audio from browser videos into on-screen subtitles.",
+  "permissions": ["activeTab", "storage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "Video subtitles",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
