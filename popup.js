@@ -1,14 +1,8 @@
 "use strict";
 
 const api = globalThis.browser ?? globalThis.chrome;
-const defaults = {
-  baseUrl: "https://api.openai.com/v1",
-  apiKey: "",
-  transcriptionModel: "gpt-4o-mini-transcribe",
-  translationModel: "gpt-4o-mini",
-  targetLanguage: "Chinese"
-};
-const fields = ["baseUrl", "apiKey", "transcriptionModel", "translationModel", "targetLanguage"];
+const fields = ["sourceLanguage", "targetLanguage"];
+const defaults = { sourceLanguage: "auto", targetLanguage: "zho_Hans" };
 const status = document.getElementById("status");
 
 function storageGet(keys) {
@@ -29,6 +23,57 @@ function storageSet(values) {
       else resolve();
     });
   });
+}
+
+function queryTabs() {
+  return new Promise((resolve, reject) => {
+    api.tabs.query({}, (tabs) => {
+      const error = api.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve(tabs);
+    });
+  });
+}
+
+function createTab(properties) {
+  return new Promise((resolve, reject) => {
+    api.tabs.create(properties, (tab) => {
+      const error = api.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve(tab);
+    });
+  });
+}
+
+function waitForTab(tabId) {
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    const finish = (error) => {
+      if (finished) return;
+      finished = true;
+      api.tabs.onUpdated.removeListener(onUpdated);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onUpdated = (updatedTabId, changeInfo) => {
+      if (updatedTabId === tabId && changeInfo.status === "complete") finish();
+    };
+
+    api.tabs.onUpdated.addListener(onUpdated);
+    api.tabs.get(tabId, (tab) => {
+      const error = api.runtime.lastError;
+      if (error) finish(new Error(error.message));
+      else if (tab.status === "complete") finish();
+    });
+  });
+}
+
+async function ensureEngineTab() {
+  const engineUrl = api.runtime.getURL("engine.html");
+  const tabs = await queryTabs();
+  if (tabs.some((tab) => tab.url === engineUrl)) return;
+  const tab = await createTab({ url: engineUrl, active: false });
+  await waitForTab(tab.id);
 }
 
 function queryActiveTab() {
@@ -52,32 +97,16 @@ function sendToTab(tabId, message) {
   });
 }
 
-function readForm() {
-  return Object.fromEntries(fields.map((id) => [id, document.getElementById(id).value.trim()]));
+function readSettings() {
+  return Object.fromEntries(fields.map((id) => [id, document.getElementById(id).value]));
 }
-
-async function saveSettings() {
-  const settings = readForm();
-  if (!settings.baseUrl || !settings.apiKey || !settings.transcriptionModel ||
-      !settings.translationModel || !settings.targetLanguage) {
-    throw new Error("Fill in all settings before saving.");
-  }
-  await storageSet({ settings });
-  return settings;
-}
-
-document.getElementById("save").addEventListener("click", async () => {
-  try {
-    await saveSettings();
-    status.textContent = "Settings saved in this browser.";
-  } catch (error) {
-    status.textContent = error.message;
-  }
-});
 
 document.getElementById("start").addEventListener("click", async () => {
   try {
-    const settings = await saveSettings();
+    const settings = readSettings();
+    await storageSet({ settings });
+    status.textContent = "Preparing the local models…";
+    await ensureEngineTab();
     const tab = await queryActiveTab();
     const response = await sendToTab(tab.id, { type: "start-subtitles", settings });
     status.textContent = response?.ok ? response.message : (response?.error ?? "Could not start subtitles.");

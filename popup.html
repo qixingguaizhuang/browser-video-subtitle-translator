@@ -9,28 +9,52 @@
   <body>
     <main>
       <h1>Video subtitles</h1>
-      <label>API base URL
-        <input id="baseUrl" type="url" autocomplete="url" placeholder="https://api.openai.com/v1">
-      </label>
-      <label>API key
-        <input id="apiKey" type="password" autocomplete="off" placeholder="Stored in this browser">
-      </label>
-      <label>Transcription model
-        <input id="transcriptionModel" type="text" placeholder="gpt-4o-mini-transcribe">
-      </label>
-      <label>Translation model
-        <input id="translationModel" type="text" placeholder="gpt-4o-mini">
+      <label>Spoken language
+        <select id="sourceLanguage">
+          <option value="auto">Auto-detect</option>
+          <option value="eng_Latn">English</option>
+          <option value="zho_Hans">Chinese</option>
+          <option value="jpn_Jpan">Japanese</option>
+          <option value="kor_Hang">Korean</option>
+          <option value="spa_Latn">Spanish</option>
+          <option value="fra_Latn">French</option>
+          <option value="deu_Latn">German</option>
+          <option value="ita_Latn">Italian</option>
+          <option value="por_Latn">Portuguese</option>
+          <option value="rus_Cyrl">Russian</option>
+          <option value="arb_Arab">Arabic</option>
+          <option value="hin_Deva">Hindi</option>
+          <option value="ind_Latn">Indonesian</option>
+          <option value="vie_Latn">Vietnamese</option>
+          <option value="tha_Thai">Thai</option>
+        </select>
       </label>
       <label>Translate into
-        <input id="targetLanguage" type="text" placeholder="Chinese">
+        <select id="targetLanguage">
+          <option value="zho_Hans">Chinese (Simplified)</option>
+          <option value="eng_Latn">English</option>
+          <option value="jpn_Jpan">Japanese</option>
+          <option value="kor_Hang">Korean</option>
+          <option value="spa_Latn">Spanish</option>
+          <option value="fra_Latn">French</option>
+          <option value="deu_Latn">German</option>
+          <option value="ita_Latn">Italian</option>
+          <option value="por_Latn">Portuguese</option>
+          <option value="rus_Cyrl">Russian</option>
+          <option value="arb_Arab">Arabic</option>
+          <option value="hin_Deva">Hindi</option>
+          <option value="ind_Latn">Indonesian</option>
+          <option value="vie_Latn">Vietnamese</option>
+          <option value="tha_Thai">Thai</option>
+        </select>
       </label>
-      <button id="save" type="button">Save settings</button>
       <div class="actions">
-        <button id="start" type="button" class="primary">Start subtitles</button>
+        <button id="start" type="button" class="primary">Start offline subtitles</button>
         <button id="stop" type="button">Stop</button>
       </div>
+      <p class="note">Audio is processed locally. The first run downloads speech and translation models (hundreds of MB); downloaded models are cached by the browser.</p>
       <p id="status" role="status" aria-live="polite"></p>
     </main>
-    <script src="popup.js"></script>
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

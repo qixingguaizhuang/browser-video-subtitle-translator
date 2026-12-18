@@ -1,33 +1,30 @@
 # Browser Video Subtitle Translator
 
-A small Chrome/Edge and Firefox extension prototype that listens to the audio of a playing HTML video, transcribes short audio clips through an OpenAI-compatible API, translates the transcript, and displays the result as an overlay.
+A Chrome/Edge and Firefox extension prototype that captures audio from a playing HTML video, recognizes speech locally, translates it locally, and displays translated subtitles over the video.
 
-## What it can and cannot do
+## How it works
 
-- Works on pages where the extension can access an HTML `<video>` element and the browser exposes its audio stream.
-- Needs an OpenAI-compatible API that supports `POST /audio/transcriptions` and `POST /chat/completions`.
-- Does not guarantee support for DRM-protected media, cross-origin players that block audio capture, or sites that render video in inaccessible frames.
-- Captions arrive in short batches and may lag behind the video. This prototype does not provide word-level synchronization.
-- Audio clips and transcript text are sent to the API endpoint you configure. The extension does not save audio clips locally.
+- Speech recognition uses the multilingual `Xenova/whisper-tiny` model.
+- Translation uses `Xenova/nllb-200-distilled-600M`.
+- Audio is processed inside a local extension page; no audio, transcript, or API key is sent to a translation service.
+- Model files are downloaded from Hugging Face on first use and cached by the browser. The first download is several hundred MB; after caching, inference can run without a network connection.
+- A compatible GPU is used when available; the extension falls back to CPU/WASM. Speed and memory use depend on the device.
+- Captions are produced in 8-second audio batches and may lag behind the video. This prototype does not provide word-level synchronization.
 
 ## Install for development
 
-1. Clone this repository.
-2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable Developer mode, and choose **Load unpacked**. Select the repository folder.
-3. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.firefox.json`.
-4. Open the extension popup, enter your API endpoint, key, and model names, then save.
-5. Play a video, open the popup, and choose **Start subtitles**.
+1. Install Node.js 20.19 or later.
+2. Run `npm install` and `npm run build`.
+3. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable Developer mode, and choose **Load unpacked**. Select `dist/chromium`.
+4. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/firefox/manifest.json`.
+5. Play a video, open the extension popup, select spoken and target languages, then choose **Start offline subtitles**. The first run downloads the models.
 
-The default endpoint is `https://api.openai.com/v1`. Any custom endpoint must be HTTPS, except localhost development servers.
+## Supported languages
 
-## Privacy and permissions
+The UI includes common languages supported by NLLB. Spoken-language auto-detection is provided by Whisper; if detection fails, select the spoken language manually.
 
-The extension requests access to all sites so its user-activated content script can find video elements on arbitrary pages. It captures audio only after **Start subtitles** is clicked. Your API key is stored in the browser's extension storage and sent only to the API endpoint you configure. Review that provider's data-retention policy before use.
+## Limitations and privacy
 
-## Current defaults
+The extension needs site access so it can find video elements on arbitrary pages. Audio capture starts only after the user clicks **Start offline subtitles**. DRM-protected media, cross-origin players that block audio capture, inaccessible frames, and pages without an HTML `<video>` element may not work. Model files must be downloaded once; browser cache eviction may require downloading them again.
 
-- Transcription model: `gpt-4o-mini-transcribe`
-- Translation model: `gpt-4o-mini`
-- Target language: Chinese
-
-These are editable in the popup. Model and endpoint compatibility depends on your API provider.
+Run the unit tests with `npm test`.

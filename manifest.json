@@ -1,16 +1,20 @@
 {
   "manifest_version": 3,
   "name": "Browser Video Subtitle Translator",
-  "version": "0.1.0",
-  "description": "Transcribe and translate audio from browser videos into on-screen subtitles.",
-  "permissions": ["activeTab", "storage", "tabs"],
-  "host_permissions": ["<all_urls>"],
+  "version": "0.2.0",
+  "description": "Transcribe and translate browser video audio locally into subtitles.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "action": {
     "default_title": "Video subtitles",
     "default_popup": "popup.html"
-  },
-  "background": {
-    "service_worker": "background.js"
   },
   "content_scripts": [
     {

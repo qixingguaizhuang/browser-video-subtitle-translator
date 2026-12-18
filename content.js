@@ -1,7 +1,7 @@
 "use strict";
 
 const api = globalThis.browser ?? globalThis.chrome;
-let running = false;
+let activeSession;
 let subtitleHost;
 let subtitleText;
 let statusText;
@@ -50,7 +50,6 @@ function showOverlay(message, isError = false) {
 }
 
 function clearOverlay() {
-  running = false;
   clearTimeout(hideTimer);
   subtitleHost?.remove();
   subtitleHost = undefined;
@@ -70,15 +69,13 @@ function sendForTranslation(settings, blob) {
     reader.onerror = () => reject(new Error("Could not read the recorded audio."));
     reader.onload = () => {
       const audio = String(reader.result).split(",", 2)[1];
-      const mimeType = blob.type || "audio/webm";
-      const extension = mimeType.includes("ogg") ? "ogg" : "webm";
       api.runtime.sendMessage(
-        { type: "transcribe-and-translate", settings, audio, mimeType, extension },
+        { type: "local-transcribe-and-translate", settings, audio },
         (response) => {
           const error = api.runtime.lastError;
           if (error) reject(new Error(error.message));
-          else if (!response?.ok) reject(new Error(response?.error ?? "Transcription failed."));
-          else resolve(response.result.text);
+          else if (!response?.ok) reject(new Error(response?.error ?? "Local transcription failed."));
+          else resolve(response.text);
         }
       );
     };
@@ -103,7 +100,15 @@ function captureAudio(video) {
   return { stream: new MediaStream(tracks), source };
 }
 
-function recordSegment(stream, mimeType) {
+function endSession(session) {
+  session.running = false;
+  clearTimeout(session.segmentTimer);
+  if (session.recorder?.state === "recording") session.recorder.stop();
+  session.queue.length = 0;
+  if (activeSession === session) activeSession = undefined;
+}
+
+function recordSegment(stream, mimeType, session) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let recorder;
@@ -117,19 +122,41 @@ function recordSegment(stream, mimeType) {
       if (event.data.size) chunks.push(event.data);
     });
     recorder.addEventListener("error", () => reject(new Error("The browser failed while recording video audio.")), { once: true });
-    recorder.addEventListener("stop", () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType })), { once: true });
+    recorder.addEventListener("stop", () => {
+      clearTimeout(session.segmentTimer);
+      if (session.recorder === recorder) session.recorder = undefined;
+      resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
+    }, { once: true });
+    session.recorder = recorder;
     recorder.start();
-    setTimeout(() => {
+    session.segmentTimer = setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
-    }, 6000);
+    }, 8000);
   });
 }
 
-async function runCapture(settings) {
+async function drainQueue(session, settings) {
+  if (session.processing) return;
+  session.processing = true;
+  try {
+    while (session.running && session.queue.length) {
+      const clip = session.queue.shift();
+      const translated = await sendForTranslation(settings, clip);
+      if (translated && session.running) showOverlay(translated);
+    }
+  } catch (error) {
+    endSession(session);
+    showOverlay(error.message, true);
+  } finally {
+    session.processing = false;
+  }
+}
+
+async function runCapture(settings, session) {
   const video = findVideo();
   if (!video) {
     showOverlay("No playable video element was found on this page.", true);
-    running = false;
+    endSession(session);
     return;
   }
 
@@ -138,7 +165,7 @@ async function runCapture(settings) {
     capture = captureAudio(video);
   } catch (error) {
     showOverlay(error.message, true);
-    running = false;
+    endSession(session);
     return;
   }
 
@@ -146,43 +173,56 @@ async function runCapture(settings) {
   if (!mimeType) {
     capture.source.getTracks().forEach((track) => track.stop());
     showOverlay("This browser has no supported audio recording format.", true);
-    running = false;
+    endSession(session);
     return;
   }
 
-  showOverlay("Listening for speech…");
+  showOverlay("Listening for speech. Models run locally…");
   try {
-    while (running) {
-      const clip = await recordSegment(capture.stream, mimeType);
-      if (!running) break;
+    while (session.running && !video.ended) {
+      const clip = await recordSegment(capture.stream, mimeType, session);
+      if (!session.running) break;
       if (!clip.size) continue;
-      const translated = await sendForTranslation(settings, clip);
-      if (translated && running) showOverlay(translated);
+      if (session.queue.length >= 4) {
+        session.queue.shift();
+        showOverlay("Local processing is behind playback; an older audio segment was skipped.", true);
+      }
+      session.queue.push(clip);
+      void drainQueue(session, settings);
     }
   } catch (error) {
     showOverlay(error.message, true);
-    running = false;
+    endSession(session);
   } finally {
     capture.source.getTracks().forEach((track) => track.stop());
     capture.stream.getTracks().forEach((track) => track.stop());
+    endSession(session);
   }
 }
 
 api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "engine-status") {
+    if (activeSession) showOverlay(message.message, message.message.startsWith("Error:"));
+    return false;
+  }
+
   if (message?.type === "start-subtitles") {
-    if (running) {
+    if (activeSession) {
       sendResponse({ ok: true, message: "Subtitles are already running on this tab." });
       return false;
     }
-    running = true;
+    const session = { running: true, queue: [], processing: false };
+    activeSession = session;
     showOverlay("Starting subtitles…");
-    runCapture(message.settings);
+    runCapture(message.settings, session);
     sendResponse({ ok: true, message: "Subtitle capture started." });
     return false;
   }
 
   if (message?.type === "stop-subtitles") {
-    const wasRunning = running;
+    const session = activeSession;
+    const wasRunning = Boolean(session);
+    if (session) endSession(session);
     clearOverlay();
     sendResponse({ ok: true, message: wasRunning ? "Subtitles stopped." : "Subtitles were not running." });
     return false;
