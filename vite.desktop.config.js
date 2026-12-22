@@ -6,7 +6,7 @@ const root = import.meta.dirname;
 export default defineConfig({
   root: resolve(root, "desktop"),
   base: "./",
-  publicDir: resolve(root, "desktop/public"),
+  publicDir: false,
   build: {
     outDir: resolve(root, "dist/desktop"),
     emptyOutDir: true,

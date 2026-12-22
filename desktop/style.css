@@ -71,7 +71,7 @@ button:disabled {
 .settings {
   background: #fff;
   border-bottom: 1px solid #dfe4ec;
-  height: 150px;
+  height: 204px;
   padding: 10px 12px 8px;
 }
 
@@ -125,6 +125,8 @@ label input[type="color"] {
 
 .wide-field input {
   max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
   width: 100%;
 }
 
@@ -155,6 +157,10 @@ label input[type="color"] {
 }
 
 .api-fields[hidden] {
+  display: none;
+}
+
+.model-fields[hidden] {
   display: none;
 }
 

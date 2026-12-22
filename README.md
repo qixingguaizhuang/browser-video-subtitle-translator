@@ -39,14 +39,34 @@
 
 ## 桌面版（Windows / macOS）
 
-桌面版内置 Chromium 浏览器，可直接输入视频网页地址；支持拖动字幕、调整字号和颜色，并支持两种翻译方式：
+桌面版内置 Chromium 浏览器，可直接输入视频网页地址；支持拖动字幕、调整字号和颜色，并支持本地模型或第三方翻译 API：
 
-- **本地模型**：Whisper 本地识别，NLLB 本地翻译。打包前会自动下载 q8 模型并将权重放入安装包，安装后无需再下载模型即可离线识别和翻译。
-- **第三方 API**：语音仍由本地 Whisper 识别，只将识别出的文字发送到用户配置的 OpenAI 兼容 `/chat/completions` 服务。API 地址和模型名称可自定义；密钥通过系统安全存储加密保存。
+- **本地模型**：Whisper 本地识别，NLLB 本地翻译。模型不嵌入安装包，用户从模型页面单独下载后，在应用中选择模型目录。
+- **第三方 API**：语音仍由本地 Whisper 识别，只将识别出的文字发送到用户配置的 OpenAI 兼容 `/chat/completions` 服务。API 地址和模型名称可自定义；密钥通过系统安全存储加密保存。此模式也需要单独下载 Whisper 模型。
 
-Electron 外壳本身不会自动提升推理速度；语音识别始终在本地运行，设备支持时优先尝试 GPU。第三方 API 只替代翻译环节，实际速度仍受设备和网络影响。模型权重较大，不提交到 Git；首次打包需要联网获取模型，之后生成的安装包会包含模型。
+模型下载页面：
 
-桌面版需要 Node.js 22.12 或更高版本。开发运行使用 `npm run start:desktop`；打包 Windows 安装程序使用 `npm run package:desktop:win`，打包 macOS DMG 使用 `npm run package:desktop:mac`。这两个命令会在模型目录缺失时自动下载模型。Windows 安装包应在 Windows 上构建（Linux 构建 NSIS 还需要 Wine）；macOS DMG 必须在 macOS 上构建。发布给其他用户前，Windows/macOS 应用仍需配置对应平台的代码签名与公证。受 DRM 保护或不允许捕获音频的视频可能无法识别。
+- [Whisper Tiny（q8）](https://huggingface.co/Xenova/whisper-tiny/tree/main)
+- [NLLB 200 distilled 600M（q8）](https://huggingface.co/Xenova/nllb-200-distilled-600M/tree/main)
+
+从页面下载对应模型所需的 q8 ONNX 权重及配置、分词器/处理器文件，并保留仓库中的目录结构。选择的模型根目录应包含：
+
+```text
+模型目录/
+└── Xenova/
+    ├── whisper-tiny/
+    │   ├── config.json
+    │   ├── tokenizer.json
+    │   └── onnx/...
+    └── nllb-200-distilled-600M/
+        ├── config.json
+        ├── tokenizer.json
+        └── onnx/...
+```
+
+应用里的“选择目录”用于指定该模型根目录，“打开目录”和模型下载按钮可帮助管理文件。Electron 外壳本身不会自动提升推理速度；设备支持时优先尝试 GPU，实际速度取决于硬件。模型权重不提交到 Git，也不包含在安装包中。
+
+桌面版需要 Node.js 22.12 或更高版本。开发运行使用 `npm run start:desktop`；打包 Windows 安装程序使用 `npm run package:desktop:win`，打包 macOS DMG 使用 `npm run package:desktop:mac`。模型需在安装包之外单独下载。Windows 安装包应在 Windows 上构建（Linux 构建 NSIS 还需要 Wine）；macOS DMG 必须在 macOS 上构建。发布给其他用户前，Windows/macOS 应用仍需配置对应平台的代码签名与公证。受 DRM 保护或不允许捕获音频的视频可能无法识别。
 
 ## 开发与测试
 

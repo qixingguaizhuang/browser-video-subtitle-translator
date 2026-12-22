@@ -9,15 +9,20 @@ const {
   ipcMain,
   net,
   protocol,
-  safeStorage
+  safeStorage,
+  shell
 } = require("electron");
-const { chmod, readFile, writeFile } = require("node:fs/promises");
+const { chmod, mkdir, readFile, writeFile } = require("node:fs/promises");
 const { pathToFileURL } = require("node:url");
 
-const BROWSER_TOP = 204;
+const BROWSER_TOP = 258;
 const DEFAULT_PAGE_URL = "https://www.bilibili.com/";
 const MAX_AUDIO_BASE64_CHARS = 15_000_000;
 const DESKTOP_DIST_DIR = path.resolve(__dirname, "..", "dist", "desktop");
+const MODEL_PAGE_URLS = {
+  "Xenova/whisper-tiny": "https://huggingface.co/Xenova/whisper-tiny/tree/main",
+  "Xenova/nllb-200-distilled-600M": "https://huggingface.co/Xenova/nllb-200-distilled-600M/tree/main"
+};
 const DEFAULT_SETTINGS = {
   provider: "local",
   baseUrl: "https://api.openai.com/v1",
@@ -28,6 +33,7 @@ const DEFAULT_SETTINGS = {
 
 let mainWindow;
 let browserView;
+let modelDirectory;
 
 protocol.registerSchemesAsPrivileged([{
   scheme: "app",
@@ -53,8 +59,13 @@ function registerDesktopProtocol() {
     } catch {
       return new Response("Not found", { status: 404 });
     }
-    const filePath = path.resolve(DESKTOP_DIST_DIR, relativePath);
-    const fromRoot = path.relative(DESKTOP_DIST_DIR, filePath);
+    const isModelFile = relativePath.startsWith("user-models/");
+    const root = isModelFile
+      ? modelDirectory ?? path.join(app.getPath("userData"), "models")
+      : DESKTOP_DIST_DIR;
+    const resourcePath = isModelFile ? relativePath.slice("user-models/".length) : relativePath;
+    const filePath = path.resolve(root, resourcePath);
+    const fromRoot = path.relative(root, filePath);
     if (fromRoot.startsWith("..") || path.isAbsolute(fromRoot)) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -72,18 +83,30 @@ function settingsPath() {
   return path.join(app.getPath("userData"), "settings.json");
 }
 
+function defaultSettings() {
+  return {
+    ...DEFAULT_SETTINGS,
+    modelDirectory: path.join(app.getPath("userData"), "models"),
+    captionStyle: { ...DEFAULT_SETTINGS.captionStyle }
+  };
+}
+
 async function readSettings() {
   try {
     const saved = JSON.parse(await readFile(settingsPath(), "utf8"));
+    const defaults = defaultSettings();
     return {
-      ...DEFAULT_SETTINGS,
+      ...defaults,
       ...saved,
-      captionStyle: normalizeCaptionStyle(saved.captionStyle ?? DEFAULT_SETTINGS.captionStyle),
+      modelDirectory: typeof saved.modelDirectory === "string" && path.isAbsolute(saved.modelDirectory)
+        ? saved.modelDirectory
+        : defaults.modelDirectory,
+      captionStyle: normalizeCaptionStyle(saved.captionStyle ?? defaults.captionStyle),
       apiKeyEncrypted: typeof saved.apiKeyEncrypted === "string" ? saved.apiKeyEncrypted : ""
     };
   } catch (error) {
     if (error.code === "ENOENT") {
-      return { ...DEFAULT_SETTINGS, captionStyle: { ...DEFAULT_SETTINGS.captionStyle } };
+      return defaultSettings();
     }
     throw new Error(`读取设置失败：${error.message}`);
   }
@@ -104,8 +127,15 @@ function toPublicSettings(settings) {
     baseUrl: settings.baseUrl,
     model: settings.model,
     captionStyle: settings.captionStyle,
-    hasApiKey: Boolean(settings.apiKeyEncrypted)
+    hasApiKey: Boolean(settings.apiKeyEncrypted),
+    modelDirectory: settings.modelDirectory
   };
+}
+
+async function writeSettings(settings) {
+  const file = settingsPath();
+  await writeFile(file, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
+  if (process.platform !== "win32") await chmod(file, 0o600);
 }
 
 function assertAppRenderer(event) {
@@ -419,13 +449,43 @@ ipcMain.handle("app:save-settings", async (event, input) => {
     provider,
     baseUrl,
     model,
+    modelDirectory: existing.modelDirectory,
     captionStyle: normalizeCaptionStyle(input?.captionStyle ?? existing.captionStyle),
     apiKeyEncrypted
   };
-  const file = settingsPath();
-  await writeFile(file, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
-  if (process.platform !== "win32") await chmod(file, 0o600);
+  await writeSettings(settings);
   return toPublicSettings(settings);
+});
+
+ipcMain.handle("app:choose-model-directory", async (event) => {
+  assertAppRenderer(event);
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "选择包含 Xenova 模型文件夹的目录",
+    properties: ["openDirectory", "createDirectory"]
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+
+  const settings = await readSettings();
+  settings.modelDirectory = path.resolve(result.filePaths[0]);
+  await writeSettings(settings);
+  modelDirectory = settings.modelDirectory;
+  return toPublicSettings(settings);
+});
+
+ipcMain.handle("app:open-model-directory", async (event) => {
+  assertAppRenderer(event);
+  const settings = await readSettings();
+  await mkdir(settings.modelDirectory, { recursive: true });
+  const error = await shell.openPath(settings.modelDirectory);
+  if (error) throw new Error(`打开模型目录失败：${error}`);
+  return settings.modelDirectory;
+});
+
+ipcMain.handle("app:open-model-page", async (event, modelId) => {
+  assertAppRenderer(event);
+  const url = MODEL_PAGE_URLS[modelId];
+  if (!url) throw new Error("不支持的模型下载地址。");
+  await shell.openExternal(url);
 });
 
 ipcMain.handle("browser:navigate", async (event, value) => {
@@ -575,6 +635,7 @@ ipcMain.on("browser:capture-event", (event, payload) => {
 });
 
 app.whenReady().then(async () => {
+  modelDirectory = (await readSettings()).modelDirectory;
   registerDesktopProtocol();
   await createWindow();
   app.on("activate", () => {

@@ -80,9 +80,19 @@
         <button id="clearKeyButton" class="text-button">清除密钥</button>
       </div>
 
+      <div id="modelFields" class="setting-row model-fields">
+        <label class="wide-field">本地模型目录
+          <input id="modelDirectory" type="text" readonly placeholder="选择包含 Xenova 子目录的模型目录" />
+        </label>
+        <button id="chooseModelDirectory" class="secondary-button">选择目录</button>
+        <button id="openModelDirectory" class="secondary-button">打开目录</button>
+        <button id="whisperModelLink" class="text-button">下载 Whisper</button>
+        <button id="nllbModelLink" class="text-button">下载 NLLB</button>
+      </div>
+
       <div class="status-row">
         <span id="status" role="status" aria-live="polite">就绪。输入视频网页地址后打开。</span>
-        <span class="privacy-note">语音识别始终在本机运行；仅识别出的文字会发送给第三方翻译 API。</span>
+        <span class="privacy-note">模型请单独下载；第三方模式只发送识别出的文字。</span>
       </div>
     </main>
 

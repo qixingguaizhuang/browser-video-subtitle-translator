@@ -11,6 +11,9 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld("subtitleApp", {
   getSettings: () => ipcRenderer.invoke("app:get-settings"),
   saveSettings: (settings) => ipcRenderer.invoke("app:save-settings", settings),
+  chooseModelDirectory: () => ipcRenderer.invoke("app:choose-model-directory"),
+  openModelDirectory: () => ipcRenderer.invoke("app:open-model-directory"),
+  openModelPage: (modelId) => ipcRenderer.invoke("app:open-model-page", modelId),
   navigate: (url) => ipcRenderer.invoke("browser:navigate", url),
   goBack: () => ipcRenderer.invoke("browser:history", "back"),
   goForward: () => ipcRenderer.invoke("browser:history", "forward"),

@@ -18,7 +18,7 @@ const api = window.subtitleApp;
 
 env.allowLocalModels = true;
 env.allowRemoteModels = false;
-env.localModelPath = new URL("./models/", window.location.href).href;
+env.localModelPath = new URL("./user-models/", window.location.href).href;
 env.useBrowserCache = false;
 env.backends.onnx.wasm.wasmPaths = {
   mjs: new URL("./assets/ort-wasm-simd-threaded.asyncify.mjs", window.location.href).href,
@@ -236,7 +236,10 @@ async function startTranslation() {
     captureActive = false;
     element("startButton").disabled = false;
     element("stopButton").disabled = true;
-    setStatus(`无法开始：${error.message}`);
+    const hint = settings.provider === "local"
+      ? "请确认已下载 Whisper 和 NLLB 模型，并选择包含 Xenova 子目录的模型目录。"
+      : "第三方 API 模式也需要本地 Whisper 模型，请确认已选择模型目录。";
+    setStatus(`无法开始：${error.message} ${hint}`);
   }
 }
 
@@ -256,6 +259,7 @@ async function initialize() {
   element("model").value = settings.model;
   element("fontSize").value = settings.captionStyle.fontSize;
   element("captionColor").value = settings.captionStyle.color;
+  element("modelDirectory").value = settings.modelDirectory;
   element("apiKey").placeholder = settings.hasApiKey
     ? "密钥已安全保存；留空可保留现有密钥"
     : "请输入 API 密钥";
@@ -297,6 +301,43 @@ element("clearKeyButton").addEventListener("click", async () => {
     setStatus("已清除保存的 API 密钥。");
   } catch (error) {
     setStatus(`清除密钥失败：${error.message}`);
+  }
+});
+
+element("chooseModelDirectory").addEventListener("click", async () => {
+  try {
+    const result = await api.chooseModelDirectory();
+    if (!result) return;
+    settings = result;
+    element("modelDirectory").value = settings.modelDirectory;
+    modelPromises.clear();
+    setStatus("模型目录已更新。请确认目录中包含对应模型文件。");
+  } catch (error) {
+    setStatus(`选择模型目录失败：${error.message}`);
+  }
+});
+
+element("openModelDirectory").addEventListener("click", async () => {
+  try {
+    await api.openModelDirectory();
+  } catch (error) {
+    setStatus(`打开模型目录失败：${error.message}`);
+  }
+});
+
+element("whisperModelLink").addEventListener("click", async () => {
+  try {
+    await api.openModelPage("Xenova/whisper-tiny");
+  } catch (error) {
+    setStatus(`打开 Whisper 下载页失败：${error.message}`);
+  }
+});
+
+element("nllbModelLink").addEventListener("click", async () => {
+  try {
+    await api.openModelPage("Xenova/nllb-200-distilled-600M");
+  } catch (error) {
+    setStatus(`打开 NLLB 下载页失败：${error.message}`);
   }
 });
 
