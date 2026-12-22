@@ -48,6 +48,17 @@
           <option value="tha_Thai">Thai</option>
         </select>
       </label>
+      <section class="appearance" aria-labelledby="appearanceTitle">
+        <h2 id="appearanceTitle">Subtitle appearance</h2>
+        <label class="font-size-label" for="fontSize">
+          Font size <output id="fontSizeValue">24px</output>
+        </label>
+        <input id="fontSize" type="range" min="16" max="48" step="2" value="24">
+        <label class="color-setting" for="fontColor">
+          Font color
+          <input id="fontColor" type="color" value="#ffffff">
+        </label>
+      </section>
       <div class="actions">
         <button id="start" type="button" class="primary">Start offline subtitles</button>
         <button id="stop" type="button">Stop</button>

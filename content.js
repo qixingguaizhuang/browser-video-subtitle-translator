@@ -2,12 +2,41 @@
 
 const api = globalThis.browser ?? globalThis.chrome;
 const SEGMENT_DURATION_MS = 6000;
+const DEFAULT_CAPTION_STYLE = { fontSize: 24, color: "#ffffff" };
 let activeSession;
 let subtitleHost;
 let subtitleText;
 let subtitleControls;
+let subtitleSizeLabel;
+let subtitleColorInput;
 let statusText;
 let hideTimer;
+let captionStyle = { ...DEFAULT_CAPTION_STYLE };
+
+function normalizeCaptionStyle(style = {}) {
+  const fontSize = Number(style.fontSize);
+  return {
+    fontSize: Number.isFinite(fontSize) ? Math.max(16, Math.min(48, fontSize)) : DEFAULT_CAPTION_STYLE.fontSize,
+    color: /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : DEFAULT_CAPTION_STYLE.color
+  };
+}
+
+function applyCaptionStyle(style) {
+  captionStyle = normalizeCaptionStyle(style);
+  if (subtitleText) {
+    subtitleText.style.fontSize = `${captionStyle.fontSize}px`;
+    subtitleText.style.color = captionStyle.color;
+  }
+  if (subtitleSizeLabel) subtitleSizeLabel.textContent = `${captionStyle.fontSize}px`;
+  if (subtitleColorInput) subtitleColorInput.value = captionStyle.color;
+}
+
+function saveCaptionStyle() {
+  api.storage.local.set({ captionStyle }, () => {
+    const error = api.runtime.lastError;
+    if (error) showOverlay(`Could not save subtitle style: ${error.message}`, true);
+  });
+}
 
 function showOverlay(message, isError = false) {
   if (!document.documentElement) return;
@@ -48,40 +77,36 @@ function showOverlay(message, isError = false) {
     decreaseButton.textContent = "A-";
     decreaseButton.title = "Decrease subtitle font size";
     decreaseButton.setAttribute("aria-label", "Decrease subtitle font size");
-    const sizeLabel = document.createElement("span");
-    sizeLabel.className = "size-label";
+    subtitleSizeLabel = document.createElement("span");
+    subtitleSizeLabel.className = "size-label";
     const increaseButton = document.createElement("button");
     increaseButton.type = "button";
     increaseButton.textContent = "A+";
     increaseButton.title = "Increase subtitle font size";
     increaseButton.setAttribute("aria-label", "Increase subtitle font size");
-    const colorInput = document.createElement("input");
-    colorInput.type = "color";
-    colorInput.className = "color-input";
-    colorInput.value = "#ffffff";
-    colorInput.title = "Subtitle font color";
-    colorInput.setAttribute("aria-label", "Subtitle font color");
+    subtitleColorInput = document.createElement("input");
+    subtitleColorInput.type = "color";
+    subtitleColorInput.className = "color-input";
+    subtitleColorInput.title = "Subtitle font color";
+    subtitleColorInput.setAttribute("aria-label", "Subtitle font color");
 
     subtitleText = document.createElement("div");
     subtitleText.className = "caption";
-    subtitleText.style.color = colorInput.value;
-    let fontSize = 24;
-    const updateFontSize = () => {
-      subtitleText.style.fontSize = `${fontSize}px`;
-      sizeLabel.textContent = `${fontSize}px`;
-    };
+    applyCaptionStyle(captionStyle);
     decreaseButton.addEventListener("click", () => {
-      fontSize = Math.max(16, fontSize - 2);
-      updateFontSize();
+      applyCaptionStyle({ ...captionStyle, fontSize: captionStyle.fontSize - 2 });
+      saveCaptionStyle();
     });
     increaseButton.addEventListener("click", () => {
-      fontSize = Math.min(48, fontSize + 2);
-      updateFontSize();
+      applyCaptionStyle({ ...captionStyle, fontSize: captionStyle.fontSize + 2 });
+      saveCaptionStyle();
     });
-    colorInput.addEventListener("input", () => {
-      subtitleText.style.color = colorInput.value;
+    subtitleColorInput.addEventListener("input", () => {
+      applyCaptionStyle({ ...captionStyle, color: subtitleColorInput.value });
     });
-    updateFontSize();
+    subtitleColorInput.addEventListener("change", () => {
+      saveCaptionStyle();
+    });
 
     let dragOffsetX = 0;
     let dragOffsetY = 0;
@@ -116,7 +141,7 @@ function showOverlay(message, isError = false) {
     dragHandle.addEventListener("pointercancel", stopDragging);
     subtitleControls.addEventListener("click", (event) => event.stopPropagation());
     subtitleControls.addEventListener("pointerdown", (event) => event.stopPropagation());
-    subtitleControls.append(dragHandle, decreaseButton, sizeLabel, increaseButton, colorInput);
+    subtitleControls.append(dragHandle, decreaseButton, subtitleSizeLabel, increaseButton, subtitleColorInput);
 
     statusText = document.createElement("div");
     statusText.className = "caption";
@@ -151,6 +176,8 @@ function clearOverlay() {
   subtitleHost = undefined;
   subtitleText = undefined;
   subtitleControls = undefined;
+  subtitleSizeLabel = undefined;
+  subtitleColorInput = undefined;
   statusText = undefined;
 }
 
@@ -304,6 +331,12 @@ async function runCapture(settings, session) {
 }
 
 api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "update-caption-style") {
+    applyCaptionStyle(message.captionStyle);
+    sendResponse({ ok: true, active: Boolean(activeSession) });
+    return false;
+  }
+
   if (message?.type === "engine-status") {
     if (activeSession) showOverlay(message.message, message.message.startsWith("Error:"));
     return false;
@@ -315,6 +348,7 @@ api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return false;
     }
     const session = { running: true, queue: [], processing: false };
+    applyCaptionStyle(message.captionStyle);
     activeSession = session;
     showOverlay("Starting subtitles…");
     runCapture(message.settings, session);

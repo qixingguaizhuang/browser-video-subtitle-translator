@@ -3,7 +3,11 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const fields = ["sourceLanguage", "targetLanguage"];
 const defaults = { sourceLanguage: "auto", targetLanguage: "zho_Hans" };
+const defaultCaptionStyle = { fontSize: 24, color: "#ffffff" };
 const status = document.getElementById("status");
+const fontSizeInput = document.getElementById("fontSize");
+const fontSizeValue = document.getElementById("fontSizeValue");
+const fontColorInput = document.getElementById("fontColor");
 
 function storageGet(keys) {
   return new Promise((resolve, reject) => {
@@ -101,14 +105,53 @@ function readSettings() {
   return Object.fromEntries(fields.map((id) => [id, document.getElementById(id).value]));
 }
 
+function readCaptionStyle() {
+  return {
+    fontSize: Number(fontSizeInput.value),
+    color: fontColorInput.value
+  };
+}
+
+function updateFontSizeValue() {
+  fontSizeValue.value = `${fontSizeInput.value}px`;
+  fontSizeValue.textContent = fontSizeValue.value;
+}
+
+async function saveAndApplyCaptionStyle() {
+  const captionStyle = readCaptionStyle();
+  await storageSet({ captionStyle });
+  try {
+    const tab = await queryActiveTab();
+    const response = await sendToTab(tab.id, { type: "update-caption-style", captionStyle });
+    status.textContent = response?.active
+      ? "Subtitle appearance updated."
+      : "Appearance saved for the next subtitle session.";
+  } catch (error) {
+    status.textContent = `Appearance saved. ${error.message}`;
+  }
+}
+
+fontSizeInput.addEventListener("input", updateFontSizeValue);
+fontSizeInput.addEventListener("change", () => {
+  saveAndApplyCaptionStyle().catch((error) => {
+    status.textContent = `Could not save subtitle appearance: ${error.message}`;
+  });
+});
+fontColorInput.addEventListener("change", () => {
+  saveAndApplyCaptionStyle().catch((error) => {
+    status.textContent = `Could not save subtitle appearance: ${error.message}`;
+  });
+});
+
 document.getElementById("start").addEventListener("click", async () => {
   try {
     const settings = readSettings();
-    await storageSet({ settings });
+    const captionStyle = readCaptionStyle();
+    await storageSet({ settings, captionStyle });
     status.textContent = "Preparing the local models…";
     await ensureEngineTab();
     const tab = await queryActiveTab();
-    const response = await sendToTab(tab.id, { type: "start-subtitles", settings });
+    const response = await sendToTab(tab.id, { type: "start-subtitles", settings, captionStyle });
     status.textContent = response?.ok ? response.message : (response?.error ?? "Could not start subtitles.");
   } catch (error) {
     status.textContent = error.message;
@@ -125,10 +168,18 @@ document.getElementById("stop").addEventListener("click", async () => {
   }
 });
 
-storageGet(["settings"])
-  .then(({ settings }) => {
+storageGet(["settings", "captionStyle"])
+  .then(({ settings, captionStyle }) => {
     const values = { ...defaults, ...settings };
     for (const id of fields) document.getElementById(id).value = values[id];
+    const style = {
+      ...defaultCaptionStyle,
+      ...captionStyle
+    };
+    const fontSize = Number(style.fontSize);
+    fontSizeInput.value = String(Number.isFinite(fontSize) ? Math.max(16, Math.min(48, fontSize)) : defaultCaptionStyle.fontSize);
+    fontColorInput.value = /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : defaultCaptionStyle.color;
+    updateFontSizeValue();
   })
   .catch((error) => {
     status.textContent = `Could not load settings: ${error.message}`;
