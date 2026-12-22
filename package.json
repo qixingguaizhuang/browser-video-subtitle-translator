@@ -1,16 +1,54 @@
 {
   "name": "browser-video-subtitle-translator",
   "version": "0.6.0",
+  "description": "支持本地语音识别、本地翻译与 OpenAI 兼容 API 的视频字幕工具",
   "private": true,
   "type": "module",
+  "main": "desktop/main.cjs",
   "scripts": {
     "build": "vite build && node scripts/copy-manifests.js",
+    "download:models": "node scripts/download-desktop-models.mjs",
+    "build:desktop": "npm run download:models && vite build --config vite.desktop.config.js && node scripts/copy-desktop-assets.cjs",
+    "start:desktop": "npm run build:desktop && electron .",
+    "package:desktop:win": "npm run build:desktop && electron-builder --win nsis",
+    "package:desktop:mac": "npm run build:desktop && electron-builder --mac dmg",
     "test": "node --test"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2"
   },
   "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
     "vite": "8.4.4"
+  },
+  "overrides": {
+    "minimatch": "11.0.21",
+    "plist": "5.0.1",
+    "semver": "7.8.6",
+    "tar": "8.1.12"
+  },
+  "build": {
+    "appId": "com.qixingguaizhuang.browser-video-subtitle-translator",
+    "productName": "浏览器视频字幕翻译",
+    "directories": {
+      "output": "release/desktop"
+    },
+    "files": [
+      "desktop/**/*.cjs",
+      "dist/desktop/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.utilities"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

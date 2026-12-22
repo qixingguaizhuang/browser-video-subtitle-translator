@@ -1,0 +1,181 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #172033;
+  background: #f4f6fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 860px;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 8px 12px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.address-bar {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid #dfe4ec;
+  display: flex;
+  gap: 7px;
+  height: 54px;
+  padding: 8px 12px;
+}
+
+.icon-button {
+  background: #f0f3f8;
+  color: #36435b;
+  font-size: 19px;
+  height: 36px;
+  padding: 0;
+  width: 36px;
+}
+
+#addressForm {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+#addressInput {
+  background: #f8f9fb;
+  border: 1px solid #d9deea;
+  border-radius: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+}
+
+.settings {
+  background: #fff;
+  border-bottom: 1px solid #dfe4ec;
+  height: 150px;
+  padding: 10px 12px 8px;
+}
+
+.setting-row {
+  align-items: end;
+  display: flex;
+  gap: 10px;
+  min-height: 47px;
+}
+
+.setting-row + .setting-row {
+  margin-top: 6px;
+}
+
+label {
+  color: #536078;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 4px;
+}
+
+label input,
+label select {
+  background: #fff;
+  border: 1px solid #d9deea;
+  border-radius: 5px;
+  color: #172033;
+  height: 31px;
+  max-width: 220px;
+  min-width: 105px;
+  padding: 4px 7px;
+}
+
+label input[type="number"] {
+  min-width: 72px;
+  width: 78px;
+}
+
+label input[type="color"] {
+  min-width: 50px;
+  padding: 2px;
+  width: 52px;
+}
+
+.wide-field {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+
+.wide-field input {
+  max-width: none;
+  width: 100%;
+}
+
+.action-group {
+  display: flex;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.primary-button {
+  background: #2563eb;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.secondary-button {
+  background: #e9eef8;
+  color: #233554;
+  white-space: nowrap;
+}
+
+.text-button {
+  background: transparent;
+  color: #a33434;
+  padding-left: 4px;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.api-fields[hidden] {
+  display: none;
+}
+
+.status-row {
+  align-items: center;
+  color: #34425b;
+  display: flex;
+  font-size: 12px;
+  gap: 12px;
+  height: 31px;
+  overflow: hidden;
+}
+
+#status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.privacy-note {
+  color: #6b7890;
+  margin-left: auto;
+  white-space: nowrap;
+}

@@ -37,6 +37,17 @@
 
 扩展需要访问网站，以便读取网页中的视频元素。只有用户点击“开始离线字幕”后才会捕获音频。受 DRM 保护的视频、禁止音频捕获的跨域播放器、无法访问的内嵌框架，以及没有 HTML `<video>` 元素的页面可能无法使用。模型文件首次需要下载；如果浏览器清理了缓存，可能需要重新下载。
 
+## 桌面版（Windows / macOS）
+
+桌面版内置 Chromium 浏览器，可直接输入视频网页地址；支持拖动字幕、调整字号和颜色，并支持两种翻译方式：
+
+- **本地模型**：Whisper 本地识别，NLLB 本地翻译。打包前会自动下载 q8 模型并将权重放入安装包，安装后无需再下载模型即可离线识别和翻译。
+- **第三方 API**：语音仍由本地 Whisper 识别，只将识别出的文字发送到用户配置的 OpenAI 兼容 `/chat/completions` 服务。API 地址和模型名称可自定义；密钥通过系统安全存储加密保存。
+
+Electron 外壳本身不会自动提升推理速度；语音识别始终在本地运行，设备支持时优先尝试 GPU。第三方 API 只替代翻译环节，实际速度仍受设备和网络影响。模型权重较大，不提交到 Git；首次打包需要联网获取模型，之后生成的安装包会包含模型。
+
+桌面版需要 Node.js 22.12 或更高版本。开发运行使用 `npm run start:desktop`；打包 Windows 安装程序使用 `npm run package:desktop:win`，打包 macOS DMG 使用 `npm run package:desktop:mac`。这两个命令会在模型目录缺失时自动下载模型。Windows 安装包应在 Windows 上构建（Linux 构建 NSIS 还需要 Wine）；macOS DMG 必须在 macOS 上构建。发布给其他用户前，Windows/macOS 应用仍需配置对应平台的代码签名与公证。受 DRM 保护或不允许捕获音频的视频可能无法识别。
+
 ## 开发与测试
 
-需要 Node.js 20.19 或更高版本。运行 `npm install` 和 `npm run build`，再按上述方式加载 `dist/chromium` 或 `dist/firefox/manifest.json`。运行 `npm test` 执行单元测试。
+扩展构建需要 Node.js 20.19 或更高版本；桌面版需要 Node.js 22.12 或更高版本。运行 `npm install` 和 `npm run build`，再按上述方式加载 `dist/chromium` 或 `dist/firefox/manifest.json`。运行 `npm test` 执行单元测试。
