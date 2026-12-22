@@ -44,12 +44,29 @@
 - **本地模型**：Whisper 本地识别，NLLB 本地翻译。模型不嵌入安装包，用户从模型页面单独下载后，在应用中选择模型目录。
 - **第三方 API**：语音仍由本地 Whisper 识别，只将识别出的文字发送到用户配置的 OpenAI 兼容 `/chat/completions` 服务。API 地址和模型名称可自定义；密钥通过系统安全存储加密保存。此模式也需要单独下载 Whisper 模型。
 
+### 打开桌面版
+
+目前仓库提供桌面版源码，尚未提供可直接下载的 Windows 或 macOS 安装包。要从源码启动：
+
+1. 安装 Node.js 22.12 或更高版本。
+2. 克隆仓库，并在仓库根目录打开终端。
+3. 安装依赖并启动应用：
+
+```bash
+npm install
+npm run start:desktop
+```
+
+应用启动后，在顶部输入视频网页地址并打开。开始翻译前先准备模型，并在应用设置区域点击“选择目录”；第三方 API 翻译模式也需要 Whisper 模型。
+
+### 单独下载和选择模型
+
 模型下载页面：
 
 - [Whisper Tiny（q8）](https://huggingface.co/Xenova/whisper-tiny/tree/main)
 - [NLLB 200 distilled 600M（q8）](https://huggingface.co/Xenova/nllb-200-distilled-600M/tree/main)
 
-从页面下载对应模型所需的 q8 ONNX 权重及配置、分词器/处理器文件，并保留仓库中的目录结构。选择的模型根目录应包含：
+在每个模型页面下载对应的 q8 ONNX 权重、配置、分词器及处理器文件，并保留模型仓库提供的目录结构。将模型按下方结构保存，然后在应用中选择最外层的“模型目录”：
 
 ```text
 模型目录/
@@ -64,9 +81,21 @@
         └── onnx/...
 ```
 
-应用里的“选择目录”用于指定该模型根目录，“打开目录”和模型下载按钮可帮助管理文件。Electron 外壳本身不会自动提升推理速度；设备支持时优先尝试 GPU，实际速度取决于硬件。模型权重不提交到 Git，也不包含在安装包中。
+应用里的“选择目录”用于指定该模型根目录；“打开目录”和模型下载按钮可帮助管理文件。模型权重不提交到 Git，也不包含在安装包中。请确保所选模型已包含该任务所需的全部文件，否则开始翻译时会提示模型文件缺失。
 
-桌面版需要 Node.js 22.12 或更高版本。开发运行使用 `npm run start:desktop`；打包 Windows 安装程序使用 `npm run package:desktop:win`，打包 macOS DMG 使用 `npm run package:desktop:mac`。模型需在安装包之外单独下载。Windows 安装包应在 Windows 上构建（Linux 构建 NSIS 还需要 Wine）；macOS DMG 必须在 macOS 上构建。发布给其他用户前，Windows/macOS 应用仍需配置对应平台的代码签名与公证。受 DRM 保护或不允许捕获音频的视频可能无法识别。
+### 打包安装程序
+
+模型不随安装程序打包，安装应用后仍需按上述说明单独下载模型。构建命令：
+
+```bash
+# Windows 安装程序（NSIS）
+npm run package:desktop:win
+
+# macOS 磁盘映像（DMG）
+npm run package:desktop:mac
+```
+
+Windows 安装程序应在 Windows 上构建（Linux 上构建 NSIS 还需要 Wine）；macOS DMG 必须在 macOS 上构建。正式发布前还需配置对应平台的代码签名与公证。Electron 外壳不会自动提升推理速度；设备支持时应用会优先尝试 GPU，实际速度取决于硬件。受 DRM 保护或不允许捕获音频的视频可能无法识别。
 
 ## 开发与测试
 
