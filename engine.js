@@ -12,6 +12,10 @@ let modelsPromise;
 env.allowLocalModels = false;
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
+env.backends.onnx.wasm.wasmPaths = {
+  mjs: api.runtime.getURL("assets/ort-wasm-simd-threaded.asyncify.mjs"),
+  wasm: api.runtime.getURL("assets/ort-wasm-simd-threaded.asyncify.wasm")
+};
 
 function updateStatus(tabId, message) {
   status.textContent = message;
@@ -130,6 +134,13 @@ async function transcribeAndTranslate(message, tabId) {
 }
 
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "prepare-local-models") {
+    getPipelines(sender.tab?.id)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
   if (message?.type !== "local-transcribe-and-translate") return false;
   const tabId = sender.tab?.id;
 

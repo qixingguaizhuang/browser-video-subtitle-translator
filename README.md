@@ -2,6 +2,13 @@
 
 A Chrome/Edge and Firefox extension prototype that captures audio from a playing HTML video, recognizes speech locally, translates it locally, and displays translated subtitles over the video.
 
+## Downloads
+
+- [Chrome / Edge](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-chromium.zip)
+- [Firefox](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-firefox.zip)
+
+Download and extract the package, then load the `chromium` folder from `chrome://extensions` or `edge://extensions` with Developer mode enabled. In Firefox, open `about:debugging#/runtime/this-firefox` and load `firefox/manifest.json`.
+
 ## How it works
 
 - Speech recognition uses the multilingual `Xenova/whisper-tiny` model.
@@ -9,7 +16,7 @@ A Chrome/Edge and Firefox extension prototype that captures audio from a playing
 - Audio is processed inside a local extension page; no audio, transcript, or API key is sent to a translation service.
 - Model files are downloaded from Hugging Face on first use and cached by the browser. The first download is several hundred MB; after caching, inference can run without a network connection.
 - A compatible GPU is used when available; the extension falls back to CPU/WASM. Speed and memory use depend on the device.
-- Captions are produced in 8-second audio batches and may lag behind the video. This prototype does not provide word-level synchronization.
+- Captions are produced in 6-second audio batches. The local models load before audio capture starts to avoid a cold-start backlog, but slower devices may still lag behind playback and skip old audio segments. This prototype does not provide word-level synchronization.
 
 ## Install for development
 

@@ -1,6 +1,7 @@
 "use strict";
 
 const api = globalThis.browser ?? globalThis.chrome;
+const SEGMENT_DURATION_MS = 6000;
 let activeSession;
 let subtitleHost;
 let subtitleText;
@@ -83,6 +84,17 @@ function sendForTranslation(settings, blob) {
   });
 }
 
+function prepareModels() {
+  return new Promise((resolve, reject) => {
+    api.runtime.sendMessage({ type: "prepare-local-models" }, (response) => {
+      const error = api.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else if (!response?.ok) reject(new Error(response?.error ?? "Could not load the local models."));
+      else resolve();
+    });
+  });
+}
+
 function chooseMimeType() {
   const candidates = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/ogg"];
   return candidates.find((mime) => MediaRecorder.isTypeSupported(mime));
@@ -131,7 +143,7 @@ function recordSegment(stream, mimeType, session) {
     recorder.start();
     session.segmentTimer = setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
-    }, 8000);
+    }, SEGMENT_DURATION_MS);
   });
 }
 
@@ -160,25 +172,20 @@ async function runCapture(settings, session) {
     return;
   }
 
-  let capture;
-  try {
-    capture = captureAudio(video);
-  } catch (error) {
-    showOverlay(error.message, true);
-    endSession(session);
-    return;
-  }
-
   const mimeType = chooseMimeType();
   if (!mimeType) {
-    capture.source.getTracks().forEach((track) => track.stop());
     showOverlay("This browser has no supported audio recording format.", true);
     endSession(session);
     return;
   }
 
-  showOverlay("Listening for speech. Models run locally…");
+  let capture;
   try {
+    capture = captureAudio(video);
+    showOverlay("Loading local models before listening…");
+    await prepareModels();
+    if (!session.running) return;
+    showOverlay("Listening for speech. Models run locally…");
     while (session.running && !video.ended) {
       const clip = await recordSegment(capture.stream, mimeType, session);
       if (!session.running) break;
@@ -191,11 +198,11 @@ async function runCapture(settings, session) {
       void drainQueue(session, settings);
     }
   } catch (error) {
-    showOverlay(error.message, true);
+    if (session.running) showOverlay(error.message, true);
     endSession(session);
   } finally {
-    capture.source.getTracks().forEach((track) => track.stop());
-    capture.stream.getTracks().forEach((track) => track.stop());
+    capture?.source.getTracks().forEach((track) => track.stop());
+    capture?.stream.getTracks().forEach((track) => track.stop());
     endSession(session);
   }
 }
