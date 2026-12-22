@@ -26,11 +26,11 @@ function updateStatus(tabId, message) {
 }
 
 function formatProgress(progress) {
-  const file = progress.file?.split("/").pop() ?? "model file";
+  const file = progress.file?.split("/").pop() ?? "模型文件";
   if (Number.isFinite(progress.progress)) {
-    return `Downloading ${file}: ${Math.round(progress.progress)}%`;
+    return `正在下载 ${file}：${Math.round(progress.progress)}%`;
   }
-  return `Loading ${file}…`;
+  return `正在加载 ${file}…`;
 }
 
 async function createPipelines(tabId, device) {
@@ -40,8 +40,8 @@ async function createPipelines(tabId, device) {
     progress_callback: (progress) => updateStatus(tabId, formatProgress(progress))
   };
   updateStatus(tabId, device === "webgpu"
-    ? "Loading local models on your GPU…"
-    : "Loading local models on your CPU…");
+    ? "正在使用 GPU 加载本地模型…"
+    : "正在使用 CPU 加载本地模型…");
 
   let transcriber;
   try {
@@ -59,7 +59,7 @@ function getPipelines(tabId) {
     const preferredDevice = navigator.gpu ? "webgpu" : "wasm";
     modelsPromise = createPipelines(tabId, preferredDevice).catch(async (error) => {
       if (preferredDevice !== "webgpu") throw error;
-      updateStatus(tabId, "GPU inference unavailable; retrying with the local CPU models…");
+      updateStatus(tabId, "GPU 推理不可用，正在改用 CPU 模型重试…");
       return createPipelines(tabId, "wasm");
     });
     modelsPromise.catch(() => {
@@ -74,7 +74,7 @@ async function decodeAudio(base64Audio) {
   const AudioContextClass = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   const OfflineAudioContextClass = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
   if (!AudioContextClass || !OfflineAudioContextClass) {
-    throw new Error("This browser cannot decode recorded video audio for local transcription.");
+    throw new Error("此浏览器无法解码录制的视频音频以进行本地识别。");
   }
 
   const context = new AudioContextClass();
@@ -104,10 +104,10 @@ async function decodeAudio(base64Audio) {
 }
 
 async function transcribeAndTranslate(message, tabId) {
-  updateStatus(tabId, "Preparing local models…");
+  updateStatus(tabId, "正在准备本地模型…");
   const { transcriber, translator } = await getPipelines(tabId);
   const samples = await decodeAudio(message.audio);
-  updateStatus(tabId, "Recognizing speech locally…");
+  updateStatus(tabId, "正在本地识别语音…");
   const transcription = await transcriber(samples, { return_language: true });
   const text = transcription.text?.trim();
   if (!text) return "";
@@ -117,11 +117,11 @@ async function transcribeAndTranslate(message, tabId) {
     ? detectNllbSource(detectedLanguage)
     : message.settings.sourceLanguage;
   if (!sourceLanguage) {
-    throw new Error("Could not detect the spoken language. Choose it in the extension popup and try again.");
+    throw new Error("无法识别语音语言，请在扩展弹窗中手动选择语音语言后重试。");
   }
   if (sourceLanguage === message.settings.targetLanguage) return text;
 
-  updateStatus(tabId, "Translating locally…");
+  updateStatus(tabId, "正在本地翻译…");
   const translations = await translator(text, {
     src_lang: sourceLanguage,
     tgt_lang: message.settings.targetLanguage,
@@ -129,7 +129,7 @@ async function transcribeAndTranslate(message, tabId) {
     num_beams: 1
   });
   const translatedText = translations[0]?.translation_text?.trim();
-  if (!translatedText) throw new Error("The local translation model returned no text.");
+  if (!translatedText) throw new Error("本地翻译模型未返回文本。");
   return translatedText;
 }
 
@@ -146,11 +146,11 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   transcribeAndTranslate(message, tabId)
     .then((text) => {
-      status.textContent = "Local models ready.";
+      status.textContent = "本地模型已就绪。";
       sendResponse({ ok: true, text });
     })
     .catch((error) => {
-      updateStatus(tabId, `Error: ${error.message}`);
+      updateStatus(tabId, `错误：${error.message}`);
       sendResponse({ ok: false, error: error.message });
     });
   return true;

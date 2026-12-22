@@ -1,38 +1,42 @@
-# Browser Video Subtitle Translator
+# 浏览器视频字幕翻译
 
-A Chrome/Edge and Firefox extension prototype that captures audio from a playing HTML video, recognizes speech locally, translates it locally, and displays translated subtitles over the video.
+适用于 Chrome、Edge 和 Firefox 的浏览器扩展，可在本地识别网页视频语音、翻译并显示字幕。
 
-## Downloads
+## 下载
 
-- [Chrome / Edge](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-chromium.zip)
-- [Firefox](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-firefox.zip)
+- [Chrome / Edge 插件](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-chromium.zip)
+- [Firefox 插件](https://github.com/qixingguaizhuang/browser-video-subtitle-translator/releases/latest/download/browser-video-subtitle-translator-firefox.zip)
 
-Download and extract the package, then load the `chromium` folder from `chrome://extensions` or `edge://extensions` with Developer mode enabled. In Firefox, open `about:debugging#/runtime/this-firefox` and load `firefox/manifest.json`.
+下载并解压后：
 
-## How it works
+- **Chrome / Edge**：打开 `chrome://extensions` 或 `edge://extensions`，开启“开发者模式”，选择“加载已解压的扩展程序”，并选中解压后的 `chromium` 文件夹。
+- **Firefox**：打开 `about:debugging#/runtime/this-firefox`，选择“临时载入附加组件”，并选中 `firefox/manifest.json`。
 
-- Speech recognition uses the multilingual `Xenova/whisper-tiny` model.
-- Translation uses `Xenova/nllb-200-distilled-600M`.
-- Audio is processed inside a local extension page; no audio, transcript, or API key is sent to a translation service.
-- Model files are downloaded from Hugging Face on first use and cached by the browser. The first download is several hundred MB; after caching, inference can run without a network connection.
-- A compatible GPU is used when available; the extension falls back to CPU/WASM. Speed and memory use depend on the device.
-- Captions are produced in 6-second audio batches. The local models load before audio capture starts to avoid a cold-start backlog, but slower devices may still lag behind playback and skip old audio segments. This prototype does not provide word-level synchronization.
+## 使用方法
 
-## Install for development
+1. 打开带有 HTML 视频的网页并播放视频。
+2. 点击扩展图标，选择语音语言和目标语言。
+3. 在“字幕外观”中调整字号和字体颜色；设置会自动保存并即时应用。
+4. 点击“开始离线字幕”。首次使用时会下载语音识别和翻译模型（数百 MB）。
+5. 使用视频上的“拖动”手柄移动字幕条，也可用 `A-`、`A+` 和颜色控件快速调整外观。拖动视频进度条后，扩展会丢弃跳转前的音频和结果，从新位置继续识别。
 
-1. Install Node.js 20.19 or later.
-2. Run `npm install` and `npm run build`.
-3. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable Developer mode, and choose **Load unpacked**. Select `dist/chromium`.
-4. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/firefox/manifest.json`.
-5. Play a video, open the extension popup, select spoken and target languages, then choose **Start offline subtitles**. The first run downloads the models.
-6. Adjust font size and color under **Subtitle appearance** in the extension popup. Use the on-screen **Move** handle to drag the subtitle bar; its **A-**, **A+**, and color controls also adjust the appearance.
+## 工作方式
 
-## Supported languages
+- 语音识别使用多语言 `Xenova/whisper-tiny` 模型。
+- 翻译使用 `Xenova/nllb-200-distilled-600M` 模型。
+- 音频、转写文本和 API 密钥不会发送到翻译服务；处理过程在本地完成。
+- 首次使用时从 Hugging Face 下载模型，并缓存在浏览器中。缓存后可在无网络时推理。
+- 设备支持时优先使用 GPU，否则回退到 CPU/WASM。速度和内存占用取决于设备性能。
+- 字幕以 6 秒音频片段生成。模型会在开始录音前加载以减少初始积压；设备较慢时仍可能落后于视频并跳过较早的片段。
 
-The UI includes common languages supported by NLLB. Spoken-language auto-detection is provided by Whisper; if detection fails, select the spoken language manually.
+## 支持的语言
 
-## Limitations and privacy
+界面提供 NLLB 支持的常用语言。语音语言可由 Whisper 自动检测；如果检测失败，可在扩展弹窗中手动选择。
 
-The extension needs site access so it can find video elements on arbitrary pages. Audio capture starts only after the user clicks **Start offline subtitles**. DRM-protected media, cross-origin players that block audio capture, inaccessible frames, and pages without an HTML `<video>` element may not work. Model files must be downloaded once; browser cache eviction may require downloading them again.
+## 限制与隐私
 
-Run the unit tests with `npm test`.
+扩展需要访问网站，以便读取网页中的视频元素。只有用户点击“开始离线字幕”后才会捕获音频。受 DRM 保护的视频、禁止音频捕获的跨域播放器、无法访问的内嵌框架，以及没有 HTML `<video>` 元素的页面可能无法使用。模型文件首次需要下载；如果浏览器清理了缓存，可能需要重新下载。
+
+## 开发与测试
+
+需要 Node.js 20.19 或更高版本。运行 `npm install` 和 `npm run build`，再按上述方式加载 `dist/chromium` 或 `dist/firefox/manifest.json`。运行 `npm test` 执行单元测试。

@@ -34,7 +34,7 @@ function applyCaptionStyle(style) {
 function saveCaptionStyle() {
   api.storage.local.set({ captionStyle }, () => {
     const error = api.runtime.lastError;
-    if (error) showOverlay(`Could not save subtitle style: ${error.message}`, true);
+    if (error) showOverlay(`无法保存字幕样式：${error.message}`, true);
   });
 }
 
@@ -69,26 +69,26 @@ function showOverlay(message, isError = false) {
     const dragHandle = document.createElement("button");
     dragHandle.type = "button";
     dragHandle.className = "drag-handle";
-    dragHandle.textContent = "Move";
-    dragHandle.title = "Drag to move subtitles";
-    dragHandle.setAttribute("aria-label", "Drag to move subtitles");
+    dragHandle.textContent = "拖动";
+    dragHandle.title = "拖动以移动字幕条";
+    dragHandle.setAttribute("aria-label", "拖动以移动字幕条");
     const decreaseButton = document.createElement("button");
     decreaseButton.type = "button";
     decreaseButton.textContent = "A-";
-    decreaseButton.title = "Decrease subtitle font size";
-    decreaseButton.setAttribute("aria-label", "Decrease subtitle font size");
+    decreaseButton.title = "缩小字幕字号";
+    decreaseButton.setAttribute("aria-label", "缩小字幕字号");
     subtitleSizeLabel = document.createElement("span");
     subtitleSizeLabel.className = "size-label";
     const increaseButton = document.createElement("button");
     increaseButton.type = "button";
     increaseButton.textContent = "A+";
-    increaseButton.title = "Increase subtitle font size";
-    increaseButton.setAttribute("aria-label", "Increase subtitle font size");
+    increaseButton.title = "放大字幕字号";
+    increaseButton.setAttribute("aria-label", "放大字幕字号");
     subtitleColorInput = document.createElement("input");
     subtitleColorInput.type = "color";
     subtitleColorInput.className = "color-input";
-    subtitleColorInput.title = "Subtitle font color";
-    subtitleColorInput.setAttribute("aria-label", "Subtitle font color");
+    subtitleColorInput.title = "字幕文字颜色";
+    subtitleColorInput.setAttribute("aria-label", "字幕文字颜色");
 
     subtitleText = document.createElement("div");
     subtitleText.className = "caption";
@@ -190,7 +190,7 @@ function findVideo() {
 function sendForTranslation(settings, blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read the recorded audio."));
+    reader.onerror = () => reject(new Error("无法读取录制的音频。"));
     reader.onload = () => {
       const audio = String(reader.result).split(",", 2)[1];
       api.runtime.sendMessage(
@@ -198,7 +198,7 @@ function sendForTranslation(settings, blob) {
         (response) => {
           const error = api.runtime.lastError;
           if (error) reject(new Error(error.message));
-          else if (!response?.ok) reject(new Error(response?.error ?? "Local transcription failed."));
+          else if (!response?.ok) reject(new Error(response?.error ?? "本地语音识别失败。"));
           else resolve(response.text);
         }
       );
@@ -212,7 +212,7 @@ function prepareModels() {
     api.runtime.sendMessage({ type: "prepare-local-models" }, (response) => {
       const error = api.runtime.lastError;
       if (error) reject(new Error(error.message));
-      else if (!response?.ok) reject(new Error(response?.error ?? "Could not load the local models."));
+      else if (!response?.ok) reject(new Error(response?.error ?? "无法加载本地模型。"));
       else resolve();
     });
   });
@@ -225,12 +225,12 @@ function chooseMimeType() {
 
 function captureAudio(video) {
   const capture = video.captureStream ?? video.mozCaptureStream;
-  if (!capture) throw new Error("This browser does not support capturing audio from this video.");
+  if (!capture) throw new Error("此浏览器不支持从视频中捕获音频。");
   const source = capture.call(video);
   const tracks = source.getAudioTracks();
   if (!tracks.length) {
     source.getTracks().forEach((track) => track.stop());
-    throw new Error("No audio track is available. The player may block capture or the video may be muted.");
+    throw new Error("未找到可用音轨。播放器可能禁止捕获音频，或视频已静音。");
   }
   return { stream: new MediaStream(tracks), source };
 }
@@ -239,8 +239,26 @@ function endSession(session) {
   session.running = false;
   clearTimeout(session.segmentTimer);
   if (session.recorder?.state === "recording") session.recorder.stop();
+  session.seekResolve?.();
   session.queue.length = 0;
   if (activeSession === session) activeSession = undefined;
+}
+
+function waitForSeeked(video, session) {
+  if (!session.seeking && !video.seeking) return Promise.resolve();
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      video.removeEventListener("seeked", finish);
+      if (session.seekResolve === finish) session.seekResolve = undefined;
+      resolve();
+    };
+    session.seekResolve = finish;
+    video.addEventListener("seeked", finish);
+    if (!session.running) finish();
+  });
 }
 
 function recordSegment(stream, mimeType, session) {
@@ -250,13 +268,13 @@ function recordSegment(stream, mimeType, session) {
     try {
       recorder = new MediaRecorder(stream, { mimeType });
     } catch (error) {
-      reject(new Error(`Could not start audio recording: ${error.message}`));
+      reject(new Error(`无法开始录制音频：${error.message}`));
       return;
     }
     recorder.addEventListener("dataavailable", (event) => {
       if (event.data.size) chunks.push(event.data);
     });
-    recorder.addEventListener("error", () => reject(new Error("The browser failed while recording video audio.")), { once: true });
+    recorder.addEventListener("error", () => reject(new Error("浏览器录制视频音频失败。")), { once: true });
     recorder.addEventListener("stop", () => {
       clearTimeout(session.segmentTimer);
       if (session.recorder === recorder) session.recorder = undefined;
@@ -275,13 +293,16 @@ async function drainQueue(session, settings) {
   session.processing = true;
   try {
     while (session.running && session.queue.length) {
-      const clip = session.queue.shift();
-      const translated = await sendForTranslation(settings, clip);
-      if (translated && session.running) showOverlay(translated);
+      const item = session.queue.shift();
+      if (item.timelineEpoch !== session.timelineEpoch) continue;
+      const translated = await sendForTranslation(settings, item.clip);
+      if (translated && session.running && item.timelineEpoch === session.timelineEpoch) {
+        showOverlay(translated);
+      }
     }
   } catch (error) {
     endSession(session);
-    showOverlay(error.message, true);
+    showOverlay(`本地处理失败：${error.message}`, true);
   } finally {
     session.processing = false;
   }
@@ -290,14 +311,14 @@ async function drainQueue(session, settings) {
 async function runCapture(settings, session) {
   const video = findVideo();
   if (!video) {
-    showOverlay("No playable video element was found on this page.", true);
+    showOverlay("当前页面没有可播放的视频。", true);
     endSession(session);
     return;
   }
 
   const mimeType = chooseMimeType();
   if (!mimeType) {
-    showOverlay("This browser has no supported audio recording format.", true);
+    showOverlay("此浏览器不支持所需的音频录制格式。", true);
     endSession(session);
     return;
   }
@@ -305,25 +326,44 @@ async function runCapture(settings, session) {
   let capture;
   try {
     capture = captureAudio(video);
-    showOverlay("Loading local models before listening…");
+    showOverlay("正在加载本地模型，加载完成后开始识别…");
     await prepareModels();
     if (!session.running) return;
-    showOverlay("Listening for speech. Models run locally…");
+    session.onSeeking = () => {
+      session.timelineEpoch += 1;
+      session.queue.length = 0;
+      session.seeking = true;
+      if (subtitleText) subtitleText.textContent = "";
+      if (session.recorder?.state === "recording") session.recorder.stop();
+    };
+    session.onSeeked = () => {
+      session.seeking = false;
+      session.seekResolve?.();
+    };
+    video.addEventListener("seeking", session.onSeeking);
+    video.addEventListener("seeked", session.onSeeked);
+    showOverlay("正在监听语音，模型仅在本地运行…");
     while (session.running && !video.ended) {
+      await waitForSeeked(video, session);
+      if (!session.running || video.ended) break;
+      const timelineEpoch = session.timelineEpoch;
       const clip = await recordSegment(capture.stream, mimeType, session);
       if (!session.running) break;
+      if (timelineEpoch !== session.timelineEpoch || session.seeking || video.seeking) continue;
       if (!clip.size) continue;
       if (session.queue.length >= 4) {
         session.queue.shift();
-        showOverlay("Local processing is behind playback; an older audio segment was skipped.", true);
+        showOverlay("本地处理速度落后于视频播放，已跳过较早的一段音频。", true);
       }
-      session.queue.push(clip);
+      session.queue.push({ clip, timelineEpoch });
       void drainQueue(session, settings);
     }
   } catch (error) {
-    if (session.running) showOverlay(error.message, true);
+    if (session.running) showOverlay(`发生错误：${error.message}`, true);
     endSession(session);
   } finally {
+    if (session.onSeeking) video.removeEventListener("seeking", session.onSeeking);
+    if (session.onSeeked) video.removeEventListener("seeked", session.onSeeked);
     capture?.source.getTracks().forEach((track) => track.stop());
     capture?.stream.getTracks().forEach((track) => track.stop());
     endSession(session);
@@ -338,21 +378,21 @@ api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "engine-status") {
-    if (activeSession) showOverlay(message.message, message.message.startsWith("Error:"));
+    if (activeSession) showOverlay(message.message, message.message.startsWith("错误："));
     return false;
   }
 
   if (message?.type === "start-subtitles") {
     if (activeSession) {
-      sendResponse({ ok: true, message: "Subtitles are already running on this tab." });
+      sendResponse({ ok: true, message: "此标签页已在显示字幕。" });
       return false;
     }
-    const session = { running: true, queue: [], processing: false };
+    const session = { running: true, queue: [], processing: false, timelineEpoch: 0, seeking: false };
     applyCaptionStyle(message.captionStyle);
     activeSession = session;
-    showOverlay("Starting subtitles…");
+    showOverlay("正在启动字幕…");
     runCapture(message.settings, session);
-    sendResponse({ ok: true, message: "Subtitle capture started." });
+    sendResponse({ ok: true, message: "字幕已开始。" });
     return false;
   }
 
@@ -361,7 +401,7 @@ api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const wasRunning = Boolean(session);
     if (session) endSession(session);
     clearOverlay();
-    sendResponse({ ok: true, message: wasRunning ? "Subtitles stopped." : "Subtitles were not running." });
+    sendResponse({ ok: true, message: wasRunning ? "字幕已停止。" : "字幕当前未运行。" });
     return false;
   }
   return false;

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Browser Video Subtitle Translator",
-  "version": "0.5.0",
-  "description": "Transcribe and translate browser video audio locally into subtitles.",
+  "name": "浏览器视频字幕翻译",
+  "version": "0.6.0",
+  "description": "在浏览器视频上本地识别语音、翻译并显示字幕。",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://huggingface.co/*",
@@ -13,7 +13,7 @@
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
   "action": {
-    "default_title": "Video subtitles",
+    "default_title": "视频字幕翻译",
     "default_popup": "popup.html"
   },
   "content_scripts": [

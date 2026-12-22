@@ -1,69 +1,69 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Video subtitles</title>
+    <title>视频字幕</title>
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
     <main>
-      <h1>Video subtitles</h1>
-      <label>Spoken language
+      <h1>视频字幕翻译</h1>
+      <label>语音语言
         <select id="sourceLanguage">
-          <option value="auto">Auto-detect</option>
-          <option value="eng_Latn">English</option>
-          <option value="zho_Hans">Chinese</option>
-          <option value="jpn_Jpan">Japanese</option>
-          <option value="kor_Hang">Korean</option>
-          <option value="spa_Latn">Spanish</option>
-          <option value="fra_Latn">French</option>
-          <option value="deu_Latn">German</option>
-          <option value="ita_Latn">Italian</option>
-          <option value="por_Latn">Portuguese</option>
-          <option value="rus_Cyrl">Russian</option>
-          <option value="arb_Arab">Arabic</option>
-          <option value="hin_Deva">Hindi</option>
-          <option value="ind_Latn">Indonesian</option>
-          <option value="vie_Latn">Vietnamese</option>
-          <option value="tha_Thai">Thai</option>
+          <option value="auto">自动检测</option>
+          <option value="eng_Latn">英语</option>
+          <option value="zho_Hans">中文</option>
+          <option value="jpn_Jpan">日语</option>
+          <option value="kor_Hang">韩语</option>
+          <option value="spa_Latn">西班牙语</option>
+          <option value="fra_Latn">法语</option>
+          <option value="deu_Latn">德语</option>
+          <option value="ita_Latn">意大利语</option>
+          <option value="por_Latn">葡萄牙语</option>
+          <option value="rus_Cyrl">俄语</option>
+          <option value="arb_Arab">阿拉伯语</option>
+          <option value="hin_Deva">印地语</option>
+          <option value="ind_Latn">印度尼西亚语</option>
+          <option value="vie_Latn">越南语</option>
+          <option value="tha_Thai">泰语</option>
         </select>
       </label>
-      <label>Translate into
+      <label>翻译为
         <select id="targetLanguage">
-          <option value="zho_Hans">Chinese (Simplified)</option>
-          <option value="eng_Latn">English</option>
-          <option value="jpn_Jpan">Japanese</option>
-          <option value="kor_Hang">Korean</option>
-          <option value="spa_Latn">Spanish</option>
-          <option value="fra_Latn">French</option>
-          <option value="deu_Latn">German</option>
-          <option value="ita_Latn">Italian</option>
-          <option value="por_Latn">Portuguese</option>
-          <option value="rus_Cyrl">Russian</option>
-          <option value="arb_Arab">Arabic</option>
-          <option value="hin_Deva">Hindi</option>
-          <option value="ind_Latn">Indonesian</option>
-          <option value="vie_Latn">Vietnamese</option>
-          <option value="tha_Thai">Thai</option>
+          <option value="zho_Hans">中文（简体）</option>
+          <option value="eng_Latn">英语</option>
+          <option value="jpn_Jpan">日语</option>
+          <option value="kor_Hang">韩语</option>
+          <option value="spa_Latn">西班牙语</option>
+          <option value="fra_Latn">法语</option>
+          <option value="deu_Latn">德语</option>
+          <option value="ita_Latn">意大利语</option>
+          <option value="por_Latn">葡萄牙语</option>
+          <option value="rus_Cyrl">俄语</option>
+          <option value="arb_Arab">阿拉伯语</option>
+          <option value="hin_Deva">印地语</option>
+          <option value="ind_Latn">印度尼西亚语</option>
+          <option value="vie_Latn">越南语</option>
+          <option value="tha_Thai">泰语</option>
         </select>
       </label>
       <section class="appearance" aria-labelledby="appearanceTitle">
-        <h2 id="appearanceTitle">Subtitle appearance</h2>
+        <h2 id="appearanceTitle">字幕外观</h2>
         <label class="font-size-label" for="fontSize">
-          Font size <output id="fontSizeValue">24px</output>
+          字号 <output id="fontSizeValue">24px</output>
         </label>
         <input id="fontSize" type="range" min="16" max="48" step="2" value="24">
         <label class="color-setting" for="fontColor">
-          Font color
+          字体颜色
           <input id="fontColor" type="color" value="#ffffff">
         </label>
       </section>
       <div class="actions">
-        <button id="start" type="button" class="primary">Start offline subtitles</button>
-        <button id="stop" type="button">Stop</button>
+        <button id="start" type="button" class="primary">开始离线字幕</button>
+        <button id="stop" type="button">停止</button>
       </div>
-      <p class="note">Audio is processed locally. The first run downloads speech and translation models (hundreds of MB); downloaded models are cached by the browser.</p>
+      <p class="note">音频仅在本地处理。首次使用会下载语音识别和翻译模型（数百 MB）；下载后的模型会缓存在浏览器中。</p>
       <p id="status" role="status" aria-live="polite"></p>
     </main>
     <script type="module" src="popup.js"></script>

@@ -85,7 +85,7 @@ function queryActiveTab() {
     api.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const error = api.runtime.lastError;
       if (error) reject(new Error(error.message));
-      else if (!tabs[0]?.id) reject(new Error("No active browser tab was found."));
+      else if (!tabs[0]?.id) reject(new Error("未找到当前活动标签页。"));
       else resolve(tabs[0]);
     });
   });
@@ -95,7 +95,7 @@ function sendToTab(tabId, message) {
   return new Promise((resolve, reject) => {
     api.tabs.sendMessage(tabId, message, (response) => {
       const error = api.runtime.lastError;
-      if (error) reject(new Error("This page cannot be controlled by the extension. Try a regular web page."));
+      if (error) reject(new Error("此页面无法使用扩展，请切换到普通网页后重试。"));
       else resolve(response);
     });
   });
@@ -124,22 +124,22 @@ async function saveAndApplyCaptionStyle() {
     const tab = await queryActiveTab();
     const response = await sendToTab(tab.id, { type: "update-caption-style", captionStyle });
     status.textContent = response?.active
-      ? "Subtitle appearance updated."
-      : "Appearance saved for the next subtitle session.";
+      ? "字幕外观已即时更新。"
+      : "字幕外观已保存，下次启动字幕时生效。";
   } catch (error) {
-    status.textContent = `Appearance saved. ${error.message}`;
+    status.textContent = `字幕外观已保存。${error.message}`;
   }
 }
 
 fontSizeInput.addEventListener("input", updateFontSizeValue);
 fontSizeInput.addEventListener("change", () => {
   saveAndApplyCaptionStyle().catch((error) => {
-    status.textContent = `Could not save subtitle appearance: ${error.message}`;
+    status.textContent = `无法保存字幕外观：${error.message}`;
   });
 });
 fontColorInput.addEventListener("change", () => {
   saveAndApplyCaptionStyle().catch((error) => {
-    status.textContent = `Could not save subtitle appearance: ${error.message}`;
+    status.textContent = `无法保存字幕外观：${error.message}`;
   });
 });
 
@@ -148,13 +148,13 @@ document.getElementById("start").addEventListener("click", async () => {
     const settings = readSettings();
     const captionStyle = readCaptionStyle();
     await storageSet({ settings, captionStyle });
-    status.textContent = "Preparing the local models…";
+    status.textContent = "正在准备本地模型…";
     await ensureEngineTab();
     const tab = await queryActiveTab();
     const response = await sendToTab(tab.id, { type: "start-subtitles", settings, captionStyle });
-    status.textContent = response?.ok ? response.message : (response?.error ?? "Could not start subtitles.");
+    status.textContent = response?.ok ? response.message : (response?.error ?? "无法启动字幕。");
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = `操作失败：${error.message}`;
   }
 });
 
@@ -162,9 +162,9 @@ document.getElementById("stop").addEventListener("click", async () => {
   try {
     const tab = await queryActiveTab();
     const response = await sendToTab(tab.id, { type: "stop-subtitles" });
-    status.textContent = response?.ok ? "Subtitles stopped." : (response?.error ?? "Could not stop subtitles.");
+    status.textContent = response?.ok ? "字幕已停止。" : (response?.error ?? "无法停止字幕。");
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = `操作失败：${error.message}`;
   }
 });
 
@@ -182,5 +182,5 @@ storageGet(["settings", "captionStyle"])
     updateFontSizeValue();
   })
   .catch((error) => {
-    status.textContent = `Could not load settings: ${error.message}`;
+    status.textContent = `无法读取设置：${error.message}`;
   });
