@@ -5,6 +5,7 @@ const SEGMENT_DURATION_MS = 6000;
 let activeSession;
 let subtitleHost;
 let subtitleText;
+let subtitleControls;
 let statusText;
 let hideTimer;
 
@@ -17,16 +18,110 @@ function showOverlay(message, isError = false) {
     const style = document.createElement("style");
     style.textContent = `
       .caption { max-width:min(82vw,1000px); padding:10px 18px; border-radius:8px;
-        color:#fff; background:rgba(0,0,0,.82); font:600 24px/1.4 system-ui,sans-serif;
+        background:rgba(0,0,0,.82); font:600 24px/1.4 system-ui,sans-serif;
         text-align:center; text-shadow:0 1px 2px #000; overflow-wrap:anywhere; }
       .error { background:rgba(130,20,20,.92); font-size:16px; }
+      .controls { display:flex; align-items:center; justify-content:center; gap:6px;
+        width:max-content; max-width:90vw; margin:0 auto 6px; padding:4px 7px;
+        border-radius:8px; color:#fff; background:rgba(0,0,0,.78);
+        font:12px/1 system-ui,sans-serif; pointer-events:auto; user-select:none; }
+      .controls button { min-width:26px; height:24px; padding:0 6px; border:0;
+        border-radius:4px; color:#fff; background:rgba(255,255,255,.18);
+        font:600 13px/1 system-ui,sans-serif; cursor:pointer; }
+      .controls button:hover { background:rgba(255,255,255,.32); }
+      .drag-handle { cursor:move !important; touch-action:none; }
+      .size-label { min-width:34px; text-align:center; }
+      .color-input { width:26px; height:24px; padding:0; border:0;
+        background:transparent; cursor:pointer; }
+      .caption { pointer-events:none; }
     `;
+    subtitleControls = document.createElement("div");
+    subtitleControls.className = "controls";
+    const dragHandle = document.createElement("button");
+    dragHandle.type = "button";
+    dragHandle.className = "drag-handle";
+    dragHandle.textContent = "Move";
+    dragHandle.title = "Drag to move subtitles";
+    dragHandle.setAttribute("aria-label", "Drag to move subtitles");
+    const decreaseButton = document.createElement("button");
+    decreaseButton.type = "button";
+    decreaseButton.textContent = "A-";
+    decreaseButton.title = "Decrease subtitle font size";
+    decreaseButton.setAttribute("aria-label", "Decrease subtitle font size");
+    const sizeLabel = document.createElement("span");
+    sizeLabel.className = "size-label";
+    const increaseButton = document.createElement("button");
+    increaseButton.type = "button";
+    increaseButton.textContent = "A+";
+    increaseButton.title = "Increase subtitle font size";
+    increaseButton.setAttribute("aria-label", "Increase subtitle font size");
+    const colorInput = document.createElement("input");
+    colorInput.type = "color";
+    colorInput.className = "color-input";
+    colorInput.value = "#ffffff";
+    colorInput.title = "Subtitle font color";
+    colorInput.setAttribute("aria-label", "Subtitle font color");
+
     subtitleText = document.createElement("div");
     subtitleText.className = "caption";
+    subtitleText.style.color = colorInput.value;
+    let fontSize = 24;
+    const updateFontSize = () => {
+      subtitleText.style.fontSize = `${fontSize}px`;
+      sizeLabel.textContent = `${fontSize}px`;
+    };
+    decreaseButton.addEventListener("click", () => {
+      fontSize = Math.max(16, fontSize - 2);
+      updateFontSize();
+    });
+    increaseButton.addEventListener("click", () => {
+      fontSize = Math.min(48, fontSize + 2);
+      updateFontSize();
+    });
+    colorInput.addEventListener("input", () => {
+      subtitleText.style.color = colorInput.value;
+    });
+    updateFontSize();
+
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    dragHandle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const rect = subtitleHost.getBoundingClientRect();
+      dragOffsetX = event.clientX - rect.left;
+      dragOffsetY = event.clientY - rect.top;
+      subtitleHost.style.left = `${rect.left}px`;
+      subtitleHost.style.top = `${rect.top}px`;
+      subtitleHost.style.bottom = "auto";
+      subtitleHost.style.transform = "none";
+      dragHandle.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    dragHandle.addEventListener("pointermove", (event) => {
+      if (!dragHandle.hasPointerCapture(event.pointerId)) return;
+      const rect = subtitleHost.getBoundingClientRect();
+      const maxLeft = Math.max(0, window.innerWidth - rect.width);
+      const maxTop = Math.max(0, window.innerHeight - rect.height);
+      const left = Math.max(0, Math.min(maxLeft, event.clientX - dragOffsetX));
+      const top = Math.max(0, Math.min(maxTop, event.clientY - dragOffsetY));
+      subtitleHost.style.left = `${left}px`;
+      subtitleHost.style.top = `${top}px`;
+    });
+    const stopDragging = (event) => {
+      if (dragHandle.hasPointerCapture(event.pointerId)) {
+        dragHandle.releasePointerCapture(event.pointerId);
+      }
+    };
+    dragHandle.addEventListener("pointerup", stopDragging);
+    dragHandle.addEventListener("pointercancel", stopDragging);
+    subtitleControls.addEventListener("click", (event) => event.stopPropagation());
+    subtitleControls.addEventListener("pointerdown", (event) => event.stopPropagation());
+    subtitleControls.append(dragHandle, decreaseButton, sizeLabel, increaseButton, colorInput);
+
     statusText = document.createElement("div");
     statusText.className = "caption";
     statusText.style.display = "none";
-    shadow.append(style, subtitleText, statusText);
+    shadow.append(style, subtitleControls, subtitleText, statusText);
     document.documentElement.append(subtitleHost);
   }
 
@@ -55,6 +150,7 @@ function clearOverlay() {
   subtitleHost?.remove();
   subtitleHost = undefined;
   subtitleText = undefined;
+  subtitleControls = undefined;
   statusText = undefined;
 }
 

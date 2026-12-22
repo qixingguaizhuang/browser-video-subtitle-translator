@@ -25,6 +25,7 @@ Download and extract the package, then load the `chromium` folder from `chrome:/
 3. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable Developer mode, and choose **Load unpacked**. Select `dist/chromium`.
 4. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/firefox/manifest.json`.
 5. Play a video, open the extension popup, select spoken and target languages, then choose **Start offline subtitles**. The first run downloads the models.
+6. Use the on-screen **Move** handle to drag the subtitle bar. **A-** and **A+** adjust font size; the color picker changes subtitle text color.
 
 ## Supported languages
 
